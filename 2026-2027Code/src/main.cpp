@@ -44,10 +44,10 @@ pros::Rotation horizontalEnc(9);
 // vertical tracking wheel encoder, port 17, reversed
 pros::Rotation verticalEnc(-17);
 // Distance sensor
-pros::Distance GoalDistance(19);
+pros::Distance GoalDistance(7);
 pros::Distance Under(14);
 pros::Distance RWallDistance(15);
-pros::Distance LWallDistance(10);
+pros::Distance LWallDistance(19);
 
 // horizontal tracking wheel. 2.75" diameter, 5.75" offset, back of the robot (negative)
 // lemlib::TrackingWheel horizontal(&horizontalEnc, lemlib::Omniwheel::NEW_275, 3.5);
@@ -138,6 +138,7 @@ void initialize() {
     
     pros::Task screenTask([&]() {
         flushCounter = 0;
+        int printCounter =0;
         while (true) {
             // print robot location to the brain screen
             pros::lcd::print(0, "X: %f", chassis.getPose().x); // x
@@ -149,10 +150,14 @@ void initialize() {
             lemlib::telemetrySink()->info("Chassis pose: {}", chassis.getPose());
             pros::lcd::print(7, "Goal Distance %d\n", GoalDistance.get());
             // pros::lcd::print(7, "Lift Torque %d\n", Arm.get_current_draw());
-            printf("X: %f\n", chassis.getPose().x);
-            printf("Y: %f\n", chassis.getPose().y);
-            printf("Theta:  %f\n", chassis.getPose().theta);
-            printf("Goal Distance %d\n", GoalDistance.get());
+           /*  if (printCounter++ > 100)
+            {
+                printf("X: %f\n", chassis.getPose().x);
+                printf("Y: %f\n", chassis.getPose().y);
+                printf("Theta:  %f\n", chassis.getPose().theta);
+                printf("Goal Distance %d\n", GoalDistance.get());
+                printCounter = 0;
+            } */
             // delay to save resources
             pros::delay(50);            
         }
@@ -184,12 +189,14 @@ void competition_initialize() {}
 // this needs to be put outside a function
 ASSET(example_txt); // '.' replaced with "_" to make c++ happy
 
-void clawClose() {
+void clawOpen() {
     claw.set_value(true);
+    printf("claw opened\n");
 }
 
-void clawOpen() {
+void clawClose() {
     claw.set_value(false);
+    printf("claw closed\n");
 }
 /**
  * Runs during auto
@@ -225,16 +232,19 @@ void example_autonomous() {
     pros::lcd::print(4, "pure pursuit finished!");
 }
 void driveUntilPin(bool clamp = true, int compensateX = 0, int compensateY = 0) {
-    chassis.moveToPose((chassis.getPose().x + (GoalDistance.get()/25.4 + 7) * std::sin(chassis.getPose().theta * M_PI / 180)) + compensateX, (chassis.getPose().y + (GoalDistance.get()/25.4 + 7) * std::cos(chassis.getPose().theta * M_PI / 180)) + compensateY, chassis.getPose().theta, 2000, {.lead = 0.6, .maxSpeed = 50});
+    printf("driveUntilPin called\n");
+    chassis.moveToPoint((chassis.getPose().x + (GoalDistance.get()/25.4 + 7) * std::sin(chassis.getPose().theta * M_PI / 180)) + compensateX, (chassis.getPose().y + (GoalDistance.get()/25.4 + 7) * std::cos(chassis.getPose().theta * M_PI / 180)) + compensateY, 2000, {.maxSpeed = 50});
     while (chassis.isInMotion()) {
-        if (GoalDistance.get() < 120) {
+        printf("driveUntilPin Distance: %d\n", GoalDistance.get());
+        if (GoalDistance.get() < 130) {
             printf("ENTERED IF CONDITION");
             if (clamp) {
                 printf("claw closed");
-                clawOpen();
+                clawClose();
             }
             chassis.cancelMotion();
         }
+        pros::delay(3);
     }    
 }    
 void driveTo(float x, float y, int timeout, lemlib::MoveToPointParams params = {}, bool wait = true) {
@@ -249,7 +259,7 @@ float headingToPoint(float x, float y) {
     float dy = y-pose.y;
     return lemlib::radToDeg(atan2(dx, dy));
 }
-bool turnUntilPin(float x, float y, int timeout, lemlib::TurnToPointParams params = {}, int pinDistance = 0)
+bool turnUntilPin(float x, float y, int timeout, lemlib::TurnToPointParams params = {}, int pinDistance = 0, int turnDelay = 0)
 {
     float target = headingToPoint(x, y);
     chassis.turnToPoint(x, y, timeout, params);
@@ -267,15 +277,17 @@ bool turnUntilPin(float x, float y, int timeout, lemlib::TurnToPointParams param
         }
 
         // 9999 means the sensor sees nothing, so skip it
-        if (degreesLeft < 50 && distanceToObj != 9999 && abs(pinDistance - distanceToObj) < 150) {
+        if (degreesLeft < 75 && distanceToObj != 9999 && abs(pinDistance - distanceToObj) < 150) {
             printf("FOUND PIN at %d mm\n", distanceToObj);
+            pros::delay(turnDelay);
             chassis.cancelMotion();
-            pros::delay(10);
+            //pros::delay(10);
             return true;
         }
         pros::delay(10);
     }
     printf("Turn ended, no pin found\n");
+    chassis.cancelAllMotions();
     return false;
 }
 void moveToPin() {
@@ -318,14 +330,14 @@ void slowDownWhenClose(double targetX, double targetY) {
 void clampWhenClose(double TargetX, double TargetY) {
     chassis.moveToPoint(TargetX, TargetY, 1000, {.maxSpeed = 50});
     while (GoalDistance.get() < 10) {
-        clawOpen();
+        clawClose();
         Arm.move_absolute(400, 1000);
     }
 }
 void closeClawWhenClose() {
     while (checkDistance) {
         if (GoalDistance.get() < 10) {
-            clawClose();
+            clawOpen();
         }
         pros::delay(10);
     }
@@ -336,7 +348,10 @@ void AutonPoseReset(double xDistance, double yDistance) {
     double yCoord = 24 - yDistance * sin(headingRadians);
     chassis.setPose(xCoord, yCoord, imu.get_heading());
 }
-void RIGHT_PISTON_SECOND_PIN_HALF_AWP() {
+void SKILLS_PISTON_SECOND_PIN_HALF_AWP() {
+    if(GoalDistance.get() > 10000) {
+        printf("Goal distance is not working\n");
+    }
     chassis.setPose(0, 0, 90);
     Arm.tare_position_all();
     Arm.set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
@@ -351,11 +366,12 @@ void RIGHT_PISTON_SECOND_PIN_HALF_AWP() {
     chassis.waitUntilDone();
     Arm.move_absolute(0, 50);
     pros::delay(500);
-    clawClose();
+    printf("entering claw open\n");
+    clawOpen();
     pros::delay(500);
     chassis.moveToPoint(0, 16, 1500, {.forwards = false});
     chassis.waitUntilDone();
-    clawClose();
+    clawOpen();
     turnUntilPin(0, 50, 5000, {.maxSpeed = 40}, 640);
     leftMotors.set_brake_mode_all(pros::E_MOTOR_BRAKE_BRAKE);
     rightMotors.set_brake_mode_all(pros::E_MOTOR_BRAKE_BRAKE);
@@ -366,15 +382,75 @@ void RIGHT_PISTON_SECOND_PIN_HALF_AWP() {
     chassis.moveToPoint(33, 41,1000);
     Arm.move_absolute(1200, 100);
     chassis.turnToHeading(175, 1000);
-    chassis.moveToPose(33, 9, 180, 1500, {.maxSpeed = 80});
+    chassis.moveToPose(29, 5, 180, 1500, {.maxSpeed = 80});
     chassis.waitUntilDone();
     Arm.move_absolute(500, 100);
     pros::delay(1000);
-    clawClose();
+    clawOpen();
     pros::delay(500);
     Arm.move_absolute(900, 100);
     chassis.setPose(24, 28, 180);
-    chassis.moveToPoint(24, 34, 1000);
+    chassis.moveToPoint(24, 40, 1000, {.forwards = false});
+    turnUntilPin(50, 40, 5000, {.maxSpeed = 40}, 640);
+    driveUntilPin(true, -1, 0.75);
+    chassis.turnToPoint(22, 28, 1000);
+    chassis.moveToPoint(22, 28, 1500, {.maxSpeed = 80});
+    chassis.moveToPoint(35, 28, 1000, {.forwards = false});
+    chassis.turnToPoint(0, 75, 1000);
+    chassis.moveToPoint(0, 75, 1000);
+}
+void RIGHT_PISTON_SECOND_PIN_HALF_AWP() {
+    if(GoalDistance.get() > 10000) {
+        printf("Goal distance is not working\n");
+    }
+    chassis.setPose(0, 0, 90);
+    Arm.tare_position_all();
+    Arm.set_brake_mode_all(pros::E_MOTOR_BRAKE_HOLD);
+    SideToggle.set_zero_position(0);
+
+    SideToggle.move_relative(720, 100);
+    pros::delay(600);
+    Arm.move_absolute(600, 100);
+    // chassis.turnToHeading(45, 1000);
+    // chassis.moveToPose(24, 18, 90, 2500, {.horizontalDrift = 8, .minSpeed = 50, .earlyExitRange = 5});
+    chassis.moveToPose(25, 16, 90, 1800, {.horizontalDrift = 8, .maxSpeed = 100});
+    chassis.waitUntilDone();
+    Arm.move_absolute(0, 50);
+    pros::delay(500);
+    printf("entering claw open\n");
+    clawOpen();
+    pros::delay(500);
+    chassis.moveToPoint(0, 16, 1500, {.forwards = false});
+    chassis.waitUntilDone();
+    clawOpen();
+    turnUntilPin(0, 50, 5000, {.maxSpeed = 40}, 640, 25);
+    leftMotors.set_brake_mode_all(pros::E_MOTOR_BRAKE_BRAKE);
+    rightMotors.set_brake_mode_all(pros::E_MOTOR_BRAKE_BRAKE);
+    driveUntilPin(true, 0, 0);
+    rightMotors.set_brake_mode_all(pros::E_MOTOR_BRAKE_COAST);
+    leftMotors.set_brake_mode_all(pros::E_MOTOR_BRAKE_COAST);
+
+    // chassis.moveToPoint(33, 41,1000);
+    Arm.move_absolute(1200, 100);
+    chassis.turnToHeading(180, 1000);
+    chassis.moveToPose(29, 5, 180, 1500, {.maxSpeed = 100});
+    chassis.waitUntilDone();
+    Arm.move_absolute(500, 100);
+    pros::delay(500);
+    clawOpen();
+    pros::delay(500);
+    Arm.move_absolute(0, 100);
+    chassis.setPose(24, 28, 180);
+    chassis.moveToPoint(24, 40, 1000, {.forwards = false});
+
+    turnUntilPin(50, 38, 5000, {.maxSpeed = 40}, 640, 35);
+    driveUntilPin(true, 0, 0);
+    Arm.move_absolute(1750, 100);
+    chassis.turnToPoint(22, 20, 1000);
+    chassis.moveToPoint(22, 20, 1000);
+    chassis.waitUntilDone();
+    Arm.set_brake_mode_all(MOTOR_BRAKE_COAST);
+    Arm.move_absolute(800, 100);
 }
 void LEFT_PISTON_SECOND_PIN_HALF_AWP() {
     chassis.setPose(0, 0, 270);
@@ -391,33 +467,34 @@ void LEFT_PISTON_SECOND_PIN_HALF_AWP() {
     chassis.waitUntilDone();
     Arm.move_absolute(0, 50);
     pros::delay(500);
-    clawClose();
+    clawOpen();
     pros::delay(500);
     chassis.moveToPoint(0, 17, 2000, {.forwards = false});
     chassis.waitUntilDone();
-    clawClose();
+    clawOpen();
     turnUntilPin(0, 50, 5000, {.maxSpeed = 40}, 640);
     leftMotors.set_brake_mode_all(pros::E_MOTOR_BRAKE_BRAKE);
     rightMotors.set_brake_mode_all(pros::E_MOTOR_BRAKE_BRAKE);
-    driveUntilPin(true, -0.75, -0.25);
+    driveUntilPin(true, -1, -0.75);
+    pros::delay(1000);
     rightMotors.set_brake_mode_all(pros::E_MOTOR_BRAKE_COAST);
     leftMotors.set_brake_mode_all(pros::E_MOTOR_BRAKE_COAST);
 
     chassis.moveToPoint(-33, 41,1000);
     Arm.move_absolute(1200, 100);
-    chassis.turnToHeading(285, 1000);
-    chassis.moveToPose(-33, 8, 180, 2000, {.maxSpeed = 80});
+    chassis.turnToHeading(290, 1000);
+    chassis.moveToPose(-32, 3, 180, 2000, {.maxSpeed = 80});
     chassis.waitUntilDone();
-    Arm.move_absolute(600, 100);
-    pros::delay(500);
-    clawClose();
+    Arm.move_absolute(500, 100);
+    pros::delay(1000);
+    clawOpen();
     pros::delay(500);
     Arm.move_absolute(900, 100);
     chassis.setPose(-24, 28, 180);
+    chassis.moveToPoint(24, 34, 1000, {.forwards = false});
 }
 void autonomous() {
     RIGHT_PISTON_SECOND_PIN_HALF_AWP();
-
 }
 // Fixed-position up/down steps for the lift.
 // Tune these numbers after testing on the real robot.
@@ -536,10 +613,10 @@ void opcontrol() {
         if (controller.get_digital_new_press(pros::E_CONTROLLER_DIGITAL_X)) {
             clawOpenState = !clawOpenState;
             if (clawOpenState) {
-                clawClose();
+                clawOpen();
             }
             else {
-                clawOpen();
+                clawClose();
                 pros::delay(50);                 
                 Arm.move_relative(350.0, ARM_STEP_VELOCITY);
           //      ArmRcight.move_relative(90.0, ARM_STEP_VELOCITY);
