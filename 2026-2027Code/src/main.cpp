@@ -276,12 +276,13 @@ bool turnUntilPin(float x, float y, int timeout, lemlib::TurnToPointParams param
         // 9999 means the sensor sees nothing, so skip it
         if (degreesLeft < 75 && distanceToObj != 9999 && abs(pinDistance - distanceToObj) < 150) {
             printf("FOUND PIN at %d mm\n", distanceToObj);
-            pros::delay(turnDelay);
+            // pros::delay(turnDelay);
+            chassis.setBrakeMode(pros::E_MOTOR_BRAKE_BRAKE);
             chassis.cancelMotion();
             //pros::delay(10);
             return true;
         }
-        pros::delay(10);
+        pros::delay(3);
     }
     printf("Turn ended, no pin found\n");
     chassis.cancelAllMotions();
@@ -347,7 +348,7 @@ void AutonPoseReset(double xDistance, double yDistance) {
 }
 
 // AUTONOMOUS ROUTES:
-void SKILLS_PISTON_SECOND_PIN_HALF_AWP() {
+void SKILLS() {
     if(GoalDistance.get() > 10000) {
         printf("Goal distance is not working\n");
     }
@@ -409,10 +410,10 @@ void RIGHT_BOTH_STANDING_PIN() {
 
     SideToggle.move_relative(720, 100);
     pros::delay(600);
-    Arm.move_absolute(600, 100);
+    Arm.move_absolute(400, 100);
     // chassis.turnToHeading(45, 1000);
     // chassis.moveToPose(24, 18, 90, 2500, {.horizontalDrift = 8, .minSpeed = 50, .earlyExitRange = 5});
-    chassis.moveToPose(25, 16, 90, 1800, {.horizontalDrift = 8, .maxSpeed = 100});
+    chassis.moveToPose(25, 16, 90, 1600, {.horizontalDrift = 8, .maxSpeed = 100});
     chassis.waitUntilDone();
     Arm.move_absolute(0, 50);
     pros::delay(500);
@@ -422,34 +423,31 @@ void RIGHT_BOTH_STANDING_PIN() {
     chassis.moveToPoint(0, 16, 1500, {.forwards = false});
     chassis.waitUntilDone();
     clawOpen();
-    turnUntilPin(0, 50, 5000, {.maxSpeed = 40}, 640, 25);
-    leftMotors.set_brake_mode_all(pros::E_MOTOR_BRAKE_BRAKE);
-    rightMotors.set_brake_mode_all(pros::E_MOTOR_BRAKE_BRAKE);
-    driveUntilPin(true);
-    rightMotors.set_brake_mode_all(pros::E_MOTOR_BRAKE_COAST);
-    leftMotors.set_brake_mode_all(pros::E_MOTOR_BRAKE_COAST);
+    turnUntilPin(0, 50, 5000, {.maxSpeed = 40}, 640, 0);
+    // driveUntilPin(true);
 
-    // chassis.moveToPoint(33, 41,1000);
-    Arm.move_absolute(1200, 100);
-    chassis.turnToHeading(180, 1000);
-    chassis.moveToPose(29, 5, 180, 1500, {.maxSpeed = 100});
-    chassis.waitUntilDone();
-    Arm.move_absolute(500, 100);
-    pros::delay(500);
-    clawOpen();
-    pros::delay(500);
-    Arm.move_absolute(0, 100);
-    chassis.setPose(24, 28, 180);
-    chassis.moveToPoint(24, 40, 1000, {.forwards = false});
+    // // chassis.moveToPoint(33, 41,1000);
+    // Arm.move_absolute(1100, 100);
+    // chassis.turnToHeading(180, 1000);
+    // chassis.moveToPose(29, 5, 180, 1500, {.maxSpeed = 100});
+    // chassis.waitUntilDone();
+    // Arm.move_absolute(450, 100);
+    // pros::delay(500);                       
+    // clawOpen();
+    // pros::delay(500);
+    // Arm.move_absolute(0, 100);
+    // chassis.setPose(24, 28, 180);
+    // chassis.moveToPoint(24, 40, 1000, {.forwards = false});
 
-    turnUntilPin(50, 38, 5000, {.maxSpeed = 40}, 640, 35);
-    driveUntilPin(true);
-    Arm.move_absolute(1750, 100);
-    chassis.turnToPoint(22, 20, 1000);
-    chassis.moveToPoint(22, 20, 1000);
-    chassis.waitUntilDone();
-    Arm.set_brake_mode_all(MOTOR_BRAKE_COAST);
-    Arm.move_absolute(800, 100);
+    // turnUntilPin(50, 38, 5000, {.maxSpeed = 40}, 640, 0);
+    // driveUntilPin(true);
+    // Arm.move_absolute(1500, 100);
+    // chassis.turnToPoint(22, 20, 1000);
+    // chassis.moveToPoint(22, 20, 1000, {.maxSpeed = 80});
+    // chassis.waitUntilDone();
+    // Arm.move_absolute(800, 100);
+    // // pros::delay(500);
+    // // clawOpen();
 }
 void RIGHT_BOTH_STANDING_PIN_BOTH_GOALS() {
     if(GoalDistance.get() > 10000) {
@@ -555,7 +553,7 @@ void LEFT_WALL_PINS() {
     SideToggle.move_relative(720, 100);
     pros::delay(600);
     Arm.move_absolute(400, 100);
-    chassis.moveToPose(-25, 17.5, 270, 1600, {.horizontalDrift = 8, .maxSpeed = 100});
+    chassis.moveToPose(-25, 16.5, 270, 1600, {.horizontalDrift = 8, .maxSpeed = 100});
     chassis.waitUntilDone();
     chassis.setPose(-25, 17, 270);
     Arm.move_absolute(0, 50);
@@ -563,22 +561,21 @@ void LEFT_WALL_PINS() {
     clawOpen();
     pros::delay(200);
     chassis.moveToPoint(-18, 17, 600, {.forwards = false});
-    chassis.turnToPoint(-30.25, -8, 900, {.maxSpeed = 127});
-    chassis.moveToPoint(-30.25, -8, 1400, {.maxSpeed = 50});
+    chassis.turnToPoint(-32.75, -8, 900, {.maxSpeed = 127});
+    chassis.moveToPoint(-32.75, -8, 1400, {.maxSpeed = 50});
     chassis.waitUntilDone();
     pros::delay(100);
     clawClose();
     Arm.move_absolute(800, 100);
-    chassis.moveToPose(-8, 14.5, 270, 1000, {.forwards = false, .horizontalDrift = 8, .lead = 0});
-    chassis.waitUntilDone();
-    chassis.moveToPose(-25, 14.5, 270, 1000, {.maxSpeed = 127, .minSpeed = 50});
+    chassis.moveToPose(-8, 12.5, 270, 1000, {.forwards = false, .horizontalDrift = 8, .lead = 0, .earlyExitRange = 2});
+    chassis.moveToPose(-25, 12.5, 270, 1000, {.maxSpeed = 127, .minSpeed = 50});
     chassis.waitUntilDone();
     chassis.setPose(-25, 16, 270);
     Arm.move_absolute(450, 100);
     pros::delay(250);
     clawOpen();
     Arm.move_absolute(0, 100);
-    chassis.moveToPoint(0, 16, 1000, {.forwards = false, .maxSpeed = 60});
+    chassis.moveToPose(0, 16, 270, 1000, {.forwards = false, .maxSpeed = 60});
     chassis.moveToPose(30, 16, 270, 700, {.forwards = false, .lead = 0, .maxSpeed = 60});
     chassis.waitUntilDone();
     chassis.setPose(25, LWallDistance.get() / 25.4, 270);
@@ -587,14 +584,15 @@ void LEFT_WALL_PINS() {
     chassis.moveToPoint(38, -6, 1300, {.maxSpeed = 50});
     chassis.waitUntilDone();
     clawClose();
-    Arm.move_absolute(900,100);
+    Arm.move_absolute(1100,100);
     // chassis.turnToHeading(300, 5003, {.maxSpeed = 127});
-    chassis.moveToPose(12, 11.5, 90, 1000, {.forwards = false, .horizontalDrift = 8, .lead = 0});
-    chassis.moveToPoint(28, 11.5, 1000);
+    chassis.moveToPose(12, 12.5, 90, 1000, {.forwards = false, .horizontalDrift = 8, .lead = 0});
+    chassis.moveToPoint(28, 12.5, 1000);
     chassis.waitUntilDone();
     Arm.move_absolute(700, 100);
     pros::delay(300);
     clawOpen();
+    chassis.moveToPoint(0, 12.5, 1000, {.forwards = false});
 
     // chassis.moveToPoint(25, -2, 1000, {.forwards = false});
     // chassis.moveToPose(8, 16, 90, 1000, {.forwards = false, .horizontalDrift = 8, .lead = 0});
@@ -609,7 +607,7 @@ void LEFT_WALL_PINS() {
     // chassis.moveToPoint(8, 16, 1000, {.forwards = false});
 }
 void autonomous() {
-    LEFT_WALL_PINS();
+    RIGHT_BOTH_STANDING_PIN();
 }
 // Fixed-position up/down steps for the lift.
 // Tune these numbers after testing on the real robot.
